@@ -1,12 +1,13 @@
 .running-technique-guide {
-  --tech-ink: #142018;
-  --tech-muted: #607066;
-  --tech-line: #dce6df;
-  --tech-soft: #f4f8f5;
-  --tech-green: #176b45;
-  --tech-green-dark: #0d4f32;
+  --tech-ink: var(--app-text);
+  --tech-muted: var(--app-muted);
+  --tech-line: var(--app-border);
+  --tech-soft: var(--app-surface-soft);
+  --tech-green: var(--app-accent);
+  --tech-green-dark: var(--app-accent-deep);
   --tech-yellow: #b97800;
   --tech-red: #a93b32;
+  color: var(--tech-ink);
   display: grid;
   gap: 26px;
 }
@@ -20,15 +21,15 @@
 
 .technique-hero-rule {
   padding: 18px;
-  border: 1px solid rgba(255,255,255,.22);
+  border: 1px solid var(--tech-line);
   border-radius: 14px;
-  background: rgba(255,255,255,.09);
+  background: var(--app-surface);
   display: grid;
   gap: 5px;
 }
 
 .technique-hero-rule strong { font-size: 1rem; }
-.technique-hero-rule span { opacity: .82; line-height: 1.45; }
+.technique-hero-rule span { color: var(--tech-muted); line-height: 1.45; }
 
 .technique-navigation {
   position: sticky;
@@ -41,8 +42,8 @@
   padding: 14px 16px;
   border: 1px solid var(--tech-line);
   border-radius: 16px;
-  background: color-mix(in srgb, #fff 94%, transparent);
-  box-shadow: 0 12px 30px rgba(20, 32, 24, .08);
+  background: var(--app-surface);
+  box-shadow: 0 12px 30px rgba(5, 8, 23, 0.16);
   backdrop-filter: blur(12px);
 }
 
@@ -54,7 +55,7 @@
   min-width: 0;
   border: 1px solid var(--tech-line);
   border-radius: 11px;
-  background: #fff;
+  background: var(--app-surface);
   color: var(--tech-ink);
   padding: 10px 8px;
   font: inherit;
@@ -84,7 +85,7 @@
 .technique-level-buttons button {
   border: 1px solid var(--tech-line);
   border-radius: 999px;
-  background: #fff;
+  background: var(--app-surface);
   color: var(--tech-ink);
   padding: 9px 14px;
   font: inherit;
@@ -92,11 +93,14 @@
   cursor: pointer;
 }
 .technique-level-buttons button.active { color: #fff; border-color: transparent; }
-.technique-level-buttons button.all.active { background: var(--tech-ink); }
-.technique-level-buttons button.beginner.active { background: var(--tech-green); }
+.technique-level-buttons button.all.active { background: var(--tech-green-dark); }
+.technique-level-buttons button.beginner.active {
+  background: var(--app-accent-fill);
+  color: var(--app-accent-contrast);
+}
 .technique-level-buttons button.intermediate.active { background: var(--tech-yellow); }
 .technique-level-buttons button.advanced.active { background: var(--tech-red); }
-.technique-level-buttons button:focus-visible { outline: 3px solid rgba(23, 107, 69, .24); outline-offset: 2px; }
+.technique-level-buttons button:focus-visible { outline: 3px solid var(--app-accent-border); outline-offset: 2px; }
 
 .technique-phase-list { display: grid; gap: 34px; }
 .technique-phase { scroll-margin-top: 105px; display: grid; gap: 18px; }
@@ -108,7 +112,7 @@
   padding: 22px;
   border-radius: 18px;
   color: #fff;
-  background: linear-gradient(125deg, var(--tech-green-dark), var(--tech-green));
+  background: linear-gradient(125deg, var(--app-accent-deeper), var(--tech-green-dark));
 }
 .technique-phase-heading > span {
   display: grid;
@@ -138,14 +142,14 @@
   padding: 18px;
   border: 1px solid var(--tech-line);
   border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 7px 20px rgba(20,32,24,.045);
+  background: var(--app-surface);
+  box-shadow: 0 7px 20px rgba(5, 8, 23, 0.12);
 }
 .running-technique-guide .technique-drill-heading { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .running-technique-guide .technique-drill-heading small { color: var(--tech-muted); font-weight: 850; letter-spacing: .08em; }
 .running-technique-guide .technique-drill-heading h3 { margin: 3px 0 0; color: var(--tech-ink); }
 .running-technique-guide .technique-level { flex: 0 0 auto; border-radius: 999px; padding: 5px 9px; font-size: .7rem; font-weight: 850; }
-.running-technique-guide .technique-level.beginner { color: var(--tech-green-dark); background: #e1f3e9; }
+.running-technique-guide .technique-level.beginner { color: var(--app-accent); background: var(--app-accent-soft); }
 .running-technique-guide .technique-level.intermediate { color: #805000; background: #fff0c9; }
 .running-technique-guide .technique-level.advanced { color: #8b2d26; background: #fbe0dc; }
 .running-technique-guide .technique-purpose { display: grid; gap: 3px; margin: 16px 0 14px; padding: 12px; border-radius: 11px; background: var(--tech-soft); }
@@ -165,18 +169,19 @@
   gap: 28px;
   padding: 26px;
   border-radius: 20px;
-  color: #fff;
-  background: #142018;
+  color: var(--tech-ink);
+  border: 1px solid var(--tech-line);
+  background: var(--app-surface);
 }
-.technique-session small { color: #9bd1b1; font-weight: 850; letter-spacing: .1em; }
-.technique-session h2 { color: #fff; margin: 5px 0 8px; }
-.technique-session p { color: rgba(255,255,255,.72); line-height: 1.55; }
+.technique-session small { color: var(--tech-green); font-weight: 850; letter-spacing: .1em; }
+.technique-session h2 { color: var(--tech-ink); margin: 5px 0 8px; }
+.technique-session p { color: var(--tech-muted); line-height: 1.55; }
 .technique-session ol { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; }
-.technique-session li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 11px; background: rgba(255,255,255,.07); }
-.technique-session li > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; background: var(--tech-green); font-size: .7rem; font-weight: 900; }
+.technique-session li { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--tech-line); border-radius: 11px; background: var(--app-surface-raised); }
+.technique-session li > span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--app-accent-contrast); background: var(--app-accent-fill); font-size: .7rem; font-weight: 900; }
 .technique-session li div { display: grid; }
 .technique-session li strong { font-size: .88rem; }
-.technique-session li small { color: rgba(255,255,255,.55); font-size: .68rem; letter-spacing: .03em; }
+.technique-session li small { color: var(--tech-muted); font-size: .68rem; letter-spacing: .03em; }
 
 @media (max-width: 1050px) {
   .technique-navigation { position: static; grid-template-columns: 1fr; }
@@ -200,17 +205,4 @@
   .technique-level-buttons button { flex: 1 1 calc(50% - 8px); }
   .technique-phase-heading { padding: 18px; }
   .technique-phase-heading > span { width: 44px; height: 44px; }
-}
-
-@media (prefers-color-scheme: dark) {
-  .running-technique-guide {
-    --tech-ink: #edf5ef;
-    --tech-muted: #aebbb2;
-    --tech-line: #34443a;
-    --tech-soft: #1b2920;
-  }
-  .technique-navigation,
-  .technique-phase-links button,
-  .technique-level-buttons button,
-  .running-technique-guide .technique-drill-card { background: #152119; }
 }
