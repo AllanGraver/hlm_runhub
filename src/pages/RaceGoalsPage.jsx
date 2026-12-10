@@ -18,6 +18,15 @@ const danishLevel = {
   performance: "Performance",
 };
 const calendarWeekdays = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"];
+const planWeekdays = [
+  { day: "monday", name: "Mandag" },
+  { day: "tuesday", name: "Tirsdag" },
+  { day: "wednesday", name: "Onsdag" },
+  { day: "thursday", name: "Torsdag" },
+  { day: "friday", name: "Fredag" },
+  { day: "saturday", name: "Lørdag" },
+  { day: "sunday", name: "Søndag" },
+];
 
 function readGoal() {
   try {
@@ -105,6 +114,26 @@ function formatPlanVolume(kilometers, minutes) {
   if (kilometers > 0 || minutes === 0) parts.push(formatKilometers(kilometers));
   if (minutes > 0) parts.push(`${minutes} min`);
   return parts.join(" + ");
+}
+
+function formatWorkoutTarget(workout) {
+  return workout.distanceKm === undefined
+    ? `${workout.durationMinutes} min`
+    : formatKilometers(workout.distanceKm);
+}
+
+function getWeekWorkouts(plan, week, raceDate) {
+  if (!plan.workoutsByWeek) return null;
+  return plan.workoutsByWeek[week.index]
+    .map((workout) => ({
+      workout,
+      weekday: planWeekdays.findIndex(({ day }) => day === workout.day),
+    }))
+    .filter(
+      ({ weekday }) =>
+        weekday >= 0 && shiftDate(week.monday, weekday) <= raceDate,
+    )
+    .sort((first, second) => first.weekday - second.weekday);
 }
 
 function formatDistance(distance) {
@@ -592,17 +621,61 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
                 </tr>
               </thead>
               <tbody>
-                {comparison.weeks.map((week) => (
-                  <tr
-                    key={week.index}
-                    className={
-                      week === comparison.firstAboveClub
-                        ? "plan-first-above-club"
-                        : ""
-                    }
-                  >
+                {comparison.weeks.map((week) => {
+                  const weekWorkouts = getWeekWorkouts(
+                    selectedPlan,
+                    week,
+                    parseLocalDate(goalState.goal.date),
+                  );
+                  return (
+                    <tr
+                      key={week.index}
+                      className={
+                        week === comparison.firstAboveClub
+                          ? "plan-first-above-club"
+                          : ""
+                      }
+                    >
                     <th scope="row">
                       {formatDate(week.monday)}
+                      {(week.difference !== 0 ||
+                        week.ownDurationMinutes > 0) && (
+                        <details className="plan-week-details">
+                          <summary>
+                            Se ugens løbedage
+                            {weekWorkouts && ` (${weekWorkouts.length})`}
+                          </summary>
+                          {weekWorkouts ? (
+                            weekWorkouts.length > 0 ? (
+                              <ul className="plan-week-workouts">
+                                {weekWorkouts.map(({ workout, weekday }) => (
+                                  <li key={workout.day}>
+                                    <strong>
+                                      {planWeekdays[weekday].name} ·{" "}
+                                      {formatDate(
+                                        shiftDate(week.monday, weekday),
+                                      )}
+                                    </strong>
+                                    <span>
+                                      {workout.description} ·{" "}
+                                      {formatWorkoutTarget(workout)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="plan-week-empty">
+                                Ingen løbepas planlagt før konkurrencedatoen
+                                denne uge.
+                              </span>
+                            )
+                          ) : (
+                            <span className="plan-week-empty">
+                              Denne plan indeholder ikke et dagsprogram.
+                            </span>
+                          )}
+                        </details>
+                      )}
                       {week === comparison.firstAboveClub && (
                         <small>Her begynder din plan at kræve mere</small>
                       )}
@@ -636,8 +709,9 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
                         ? "—"
                         : `${week.difference > 0 ? "+" : week.difference < 0 ? "−" : ""}${formatKilometers(Math.abs(week.difference))}`}
                     </td>
-                  </tr>
-                ))}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
