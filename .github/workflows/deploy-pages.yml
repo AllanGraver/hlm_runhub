@@ -33,6 +33,7 @@ jobs:
         run: npm run build
         env:
           VITE_STRAVA_API_URL: ${{ vars.VITE_STRAVA_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

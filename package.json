@@ -3,6 +3,6 @@
   "private":true,
   "version":"4.3.3",
   "type":"module",
-  "scripts":{"dev":"vite","build":"vite build","preview":"vite preview","test":"node tests/excelParserV2.test.mjs && node tests/trainingData.test.mjs","data:sync":"node scripts/fetch-rushfiles-v2.mjs"},
+  "scripts":{"dev":"vite","build":"vite build","preview":"vite preview","test":"node tests/excelParserV2.test.mjs && node tests/trainingData.test.mjs && node tests/trainingPlanCalendar.test.mjs","data:sync":"node scripts/fetch-rushfiles-v2.mjs"},
   "dependencies":{"@vitejs/plugin-react":"latest","lucide-react":"latest","react":"latest","react-dom":"latest","vite":"latest","xlsx":"latest"}
 }

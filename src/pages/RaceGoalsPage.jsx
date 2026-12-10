@@ -1,5 +1,10 @@
-import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import Card from "../components/Card";
 import { trainingTeams } from "../data/trainingPlans";
 import { getWorkoutForDate } from "../data/workoutSchedule";
@@ -9,6 +14,14 @@ import {
   getTrainingPlans,
   trainingPlanLevels,
 } from "../services/trainingPlanLibrary";
+import {
+  GOOGLE_CALENDAR_CLIENT_ID,
+  loadGoogleIdentityServices,
+  requestGoogleCalendarAccessToken,
+  syncGoogleCalendarEvents,
+} from "../services/googleCalendar";
+import { buildTrainingCalendarEvents } from "../services/trainingPlanCalendar";
+import { descriptionIncludesWorkoutTarget } from "../services/workoutFormatting";
 import "../styles/race-goals.css";
 
 const blankGoal = { description: "", date: "", distanceKm: "", level: "base" };
@@ -122,22 +135,6 @@ function formatWorkoutTarget(workout) {
     : formatKilometers(workout.distanceKm);
 }
 
-function descriptionIncludesWorkoutTarget(workout) {
-  const isDistance = workout.distanceKm !== undefined;
-  const target = isDistance ? workout.distanceKm : workout.durationMinutes;
-  const amounts = workout.description.matchAll(
-    /(\d+(?:[.,]\d+)?)\s*(km|min(?:utter)?)/gi,
-  );
-  return [...amounts].some(([, amount, unit]) => {
-    const unitMatches = isDistance
-      ? unit.toLowerCase() === "km"
-      : unit.toLowerCase().startsWith("min");
-    return (
-      unitMatches && Math.abs(Number(amount.replace(",", ".")) - target) < 0.01
-    );
-  });
-}
-
 function getWeekWorkouts(plan, week, raceDate) {
   if (!plan.workoutsByWeek) return null;
   return plan.workoutsByWeek[week.index]
@@ -179,6 +176,23 @@ function getLevelGuidance(plans, distanceKm, level) {
     }
   }
   return details.size > 0 ? ` (${[...details].join(", ")})` : "";
+}
+
+function getProgramScheduleSummary(plans) {
+  const schedules = new Set(
+    plans.map((plan) => {
+      const duration = `${plan.weeklyKilometers.length} uger`;
+      if (!plan.workoutsByWeek) return duration;
+
+      const workoutCounts = plan.workoutsByWeek.map((week) => week.length);
+      const minimum = Math.min(...workoutCounts);
+      const maximum = Math.max(...workoutCounts);
+      const workoutsPerWeek =
+        minimum === maximum ? minimum : `${minimum}–${maximum}`;
+      return `${duration} · ${workoutsPerWeek} træninger om ugen`;
+    }),
+  );
+  return [...schedules].join(" / ");
 }
 
 function getClubWeek(team, monday, raceDate) {
@@ -253,6 +267,10 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
   const [plansState, setPlansState] = useState(readPlans);
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [formError, setFormError] = useState("");
+  const [googleIdentityReady, setGoogleIdentityReady] = useState(false);
+  const [calendarSyncing, setCalendarSyncing] = useState(false);
+  const [calendarSyncMessage, setCalendarSyncMessage] = useState("");
+  const [calendarSyncError, setCalendarSyncError] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const initialDate = goalState.goal.date
@@ -265,6 +283,22 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
       ? calendarTeam
       : "Hold 3",
   );
+
+  useEffect(() => {
+    if (!GOOGLE_CALENDAR_CLIENT_ID) return undefined;
+
+    let active = true;
+    loadGoogleIdentityServices()
+      .then(() => {
+        if (active) setGoogleIdentityReady(true);
+      })
+      .catch((error) => {
+        if (active) setCalendarSyncError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const availableDistances = useMemo(
     () =>
@@ -370,6 +404,57 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
       setFormError("");
     } catch (error) {
       setFormError(`Målet kunne ikke gemmes i denne browser: ${error.message}`);
+    }
+  }
+
+  async function syncToGoogleCalendar() {
+    setCalendarSyncError("");
+    setCalendarSyncMessage("");
+    if (!goalState.goal.description.trim()) {
+      setCalendarSyncError("Skriv en beskrivelse af dit konkurrencemål først.");
+      return;
+    }
+    if (!goalState.goal.date || goalState.goal.date < todayString) {
+      setCalendarSyncError("Vælg en dato i dag eller fremtiden først.");
+      return;
+    }
+    if (!selectedPlan) {
+      setCalendarSyncError("Vælg et træningsprogram først.");
+      return;
+    }
+
+    let events;
+    try {
+      events = buildTrainingCalendarEvents(goalState.goal, selectedPlan);
+      if (events.length === 0) {
+        throw new Error("Programmet har ingen træningspas før konkurrencedatoen.");
+      }
+    } catch (error) {
+      setCalendarSyncError(error.message);
+      return;
+    }
+
+    setCalendarSyncing(true);
+    setCalendarSyncMessage("Vent på godkendelse fra Google...");
+    try {
+      const accessToken = await requestGoogleCalendarAccessToken();
+      const result = await syncGoogleCalendarEvents(
+        accessToken,
+        selectedPlan.id,
+        events,
+        (completed, total) => {
+          setCalendarSyncMessage(
+            `Synkroniserer træningspas ${completed} af ${total}...`,
+          );
+        },
+      );
+      setCalendarSyncMessage(
+        `Google Kalender er opdateret: ${result.created} nye og ${result.updated} opdaterede pas.`,
+      );
+    } catch (error) {
+      setCalendarSyncError(`Google Kalender: ${error.message}`);
+    } finally {
+      setCalendarSyncing(false);
     }
   }
 
@@ -524,6 +609,11 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
                 </option>
               ))}
             </select>
+            {matchingPlans.length > 0 && (
+              <small className="race-goal-field-note" aria-live="polite">
+                Program: {getProgramScheduleSummary(matchingPlans)}
+              </small>
+            )}
           </label>
           <label>
             Sammenlign med
@@ -544,13 +634,57 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
               Hold 1 har tidsbaserede pas og kan ikke sammenlignes direkte i km.
             </small>
           </label>
-          <button className="primary race-goal-save" type="submit">
-            Gem race-mål
-          </button>
+          <div className="race-goal-actions">
+            <button className="primary race-goal-save" type="submit">
+              Gem race-mål
+            </button>
+            <button
+              className="google-calendar-button"
+              type="button"
+              onClick={syncToGoogleCalendar}
+              disabled={
+                !GOOGLE_CALENDAR_CLIENT_ID ||
+                !googleIdentityReady ||
+                calendarSyncing ||
+                !selectedPlan?.workoutsByWeek
+              }
+              aria-busy={calendarSyncing}
+            >
+              <CalendarPlus size={17} />
+              {calendarSyncing
+                ? "Synkroniserer..."
+                : "Synkronisér til Google Kalender"}
+            </button>
+          </div>
         </form>
         {(formError || goalState.error) && (
           <p className="race-goal-error" role="alert">
             {formError || goalState.error}
+          </p>
+        )}
+        {!GOOGLE_CALENDAR_CLIENT_ID && (
+          <p className="race-goal-field-note">
+            Google Kalender kræver opsætning af <code>VITE_GOOGLE_CLIENT_ID</code>.
+          </p>
+        )}
+        {GOOGLE_CALENDAR_CLIENT_ID && (
+          <p className="race-goal-field-note">
+            Kun træningspassene fra det valgte program synkroniseres. Klubbens træningsplan ændres ikke.
+          </p>
+        )}
+        {selectedPlan && !selectedPlan.workoutsByWeek && (
+          <p className="race-goal-field-note">
+            Det valgte program indeholder ikke et dagsprogram og kan ikke synkroniseres.
+          </p>
+        )}
+        {calendarSyncMessage && (
+          <p className="google-calendar-status" role="status">
+            {calendarSyncMessage}
+          </p>
+        )}
+        {calendarSyncError && (
+          <p className="race-goal-error" role="alert">
+            {calendarSyncError}
           </p>
         )}
       </Card>
