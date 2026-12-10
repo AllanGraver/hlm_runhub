@@ -40,6 +40,54 @@ function getMonday(date) {
   return monday;
 }
 
+function escapeCalendarText(value) {
+  return String(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
+}
+
+function foldCalendarLine(line) {
+  const encoder = new TextEncoder();
+  const folded = [];
+  let current = "";
+  let byteLength = 0;
+
+  for (const character of line) {
+    const characterLength = encoder.encode(character).length;
+    if (byteLength + characterLength > 75) {
+      folded.push(current);
+      current = ` ${character}`;
+      byteLength = 1 + characterLength;
+    } else {
+      current += character;
+      byteLength += characterLength;
+    }
+  }
+  folded.push(current);
+  return folded.join("\r\n");
+}
+
+function formatCalendarTimestamp(date) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
+    throw new Error("Kalenderfilens tidsstempel er ugyldigt.");
+  }
+  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+function makeEventUid(planId, week, day) {
+  return `${encodeURIComponent(planId)}-w${week}-${day}@hlm-runhub`;
+}
+
+function makeFileName(goal, plan) {
+  const base = `${goal.description || "traeningsprogram"}-${plan.name}`
+    .toLocaleLowerCase("da")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${base || "runhub-traeningsprogram"}.ics`;
+}
+
 export function buildTrainingCalendarEvents(goal, plan) {
   if (!goal?.date) throw new Error("Vælg en konkurrencedato først.");
   if (!plan?.id || !Array.isArray(plan.weeklyKilometers)) {
@@ -98,4 +146,45 @@ export function buildTrainingCalendarEvents(goal, plan) {
   });
 
   return events;
+}
+
+export function buildTrainingCalendarFile(
+  goal,
+  plan,
+  generatedAt = new Date(),
+) {
+  const events = buildTrainingCalendarEvents(goal, plan);
+  const timestamp = formatCalendarTimestamp(generatedAt);
+  const calendarName = goal.description
+    ? `${goal.description} - ${plan.name}`
+    : plan.name;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Harlev Lob og Motion//RunHub//DA",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeCalendarText(calendarName)}`,
+  ];
+
+  for (const event of events) {
+    const uid = makeEventUid(plan.id, event.week, event.day);
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      `DTSTAMP:${timestamp}`,
+      `DTSTART;VALUE=DATE:${event.start.date.replace(/-/g, "")}`,
+      `DTEND;VALUE=DATE:${event.end.date.replace(/-/g, "")}`,
+      `SUMMARY:${escapeCalendarText(event.summary)}`,
+      `DESCRIPTION:${escapeCalendarText(event.description)}`,
+      "END:VEVENT",
+    );
+  }
+
+  lines.push("END:VCALENDAR");
+  return {
+    fileName: makeFileName(goal, plan),
+    contents: `${lines.map(foldCalendarLine).join("\r\n")}\r\n`,
+    eventCount: events.length,
+  };
 }

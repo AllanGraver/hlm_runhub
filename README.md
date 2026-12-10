@@ -24,13 +24,7 @@ RunHub bruger Workerens `/api/runhub/athlete` og paginerede `/api/runhub/activit
 
 ## Google Kalender
 
-Race Center kan synkronisere det valgte programs træningspas til din primære Google-kalender. Pas oprettes som heldagsbegivenheder, da programmerne ikke indeholder klokkeslæt. Gentagen synkronisering opdaterer de samme begivenheder i stedet for at oprette dubletter.
-
-1. Aktivér Google Calendar API i et Google Cloud-projekt, og konfigurér OAuth-samtykkeskærmen. Tilføj kontoen som testbruger, hvis appen står i testtilstand.
-2. Opret et OAuth-klient-id af typen **Web application**, og tilføj `https://allangraver.github.io` som autoriseret JavaScript-origin.
-3. Sæt `VITE_GOOGLE_CLIENT_ID` lokalt i `.env` eller som en GitHub Actions repository-variabel, så den publicerede app kan bruge OAuth-klient-id'et.
-
-Klient-id'et er offentligt og skal ikke være en hemmelighed. Google beder om adgang til at oprette og ændre begivenheder i kalendere, du ejer. Kun træningspassene i det valgte race-målsprogram synkroniseres; klubbens træningsplan berøres ikke. Synkronisering ændrer ikke eller sletter begivenheder, som ikke er oprettet af RunHub.
+Race Center kan eksportere træningspassene fra det valgte race-målsprogram som en `.ics`-kalenderfil. Importér filen i Google Kalender via **Indstillinger → Importér og eksportér**, eller del filen med andre. Pas eksporteres som heldagsbegivenheder, da programmerne ikke indeholder klokkeslæt. Klubbens træningsprogram medtages ikke.
 
 ## AI Coach
 

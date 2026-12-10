@@ -39,7 +39,7 @@
   margin-top: 0;
 }
 
-.google-calendar-button {
+.calendar-export-button {
   display: inline-flex;
   min-height: 50px;
   align-items: center;
@@ -53,17 +53,17 @@
   font-weight: 850;
 }
 
-.google-calendar-button:hover:not(:disabled) {
+.calendar-export-button:hover:not(:disabled) {
   border-color: #19d5ee;
   background: rgba(25, 213, 238, 0.1);
 }
 
-.google-calendar-button:disabled {
+.calendar-export-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
 
-.google-calendar-status {
+.calendar-export-status {
   margin: 12px 0 0;
   color: #45d699;
 }

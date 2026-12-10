@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CalendarDays,
   CalendarPlus,
@@ -14,13 +14,7 @@ import {
   getTrainingPlans,
   trainingPlanLevels,
 } from "../services/trainingPlanLibrary";
-import {
-  GOOGLE_CALENDAR_CLIENT_ID,
-  loadGoogleIdentityServices,
-  requestGoogleCalendarAccessToken,
-  syncGoogleCalendarEvents,
-} from "../services/googleCalendar";
-import { buildTrainingCalendarEvents } from "../services/trainingPlanCalendar";
+import { buildTrainingCalendarFile } from "../services/trainingPlanCalendar";
 import { descriptionIncludesWorkoutTarget } from "../services/workoutFormatting";
 import "../styles/race-goals.css";
 
@@ -267,10 +261,8 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
   const [plansState, setPlansState] = useState(readPlans);
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [formError, setFormError] = useState("");
-  const [googleIdentityReady, setGoogleIdentityReady] = useState(false);
-  const [calendarSyncing, setCalendarSyncing] = useState(false);
-  const [calendarSyncMessage, setCalendarSyncMessage] = useState("");
-  const [calendarSyncError, setCalendarSyncError] = useState("");
+  const [calendarExportMessage, setCalendarExportMessage] = useState("");
+  const [calendarExportError, setCalendarExportError] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const initialDate = goalState.goal.date
@@ -283,22 +275,6 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
       ? calendarTeam
       : "Hold 3",
   );
-
-  useEffect(() => {
-    if (!GOOGLE_CALENDAR_CLIENT_ID) return undefined;
-
-    let active = true;
-    loadGoogleIdentityServices()
-      .then(() => {
-        if (active) setGoogleIdentityReady(true);
-      })
-      .catch((error) => {
-        if (active) setCalendarSyncError(error.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const availableDistances = useMemo(
     () =>
@@ -407,54 +383,49 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
     }
   }
 
-  async function syncToGoogleCalendar() {
-    setCalendarSyncError("");
-    setCalendarSyncMessage("");
+  function exportToCalendarFile() {
+    setCalendarExportError("");
+    setCalendarExportMessage("");
     if (!goalState.goal.description.trim()) {
-      setCalendarSyncError("Skriv en beskrivelse af dit konkurrencemål først.");
+      setCalendarExportError("Skriv en beskrivelse af dit konkurrencemål først.");
       return;
     }
     if (!goalState.goal.date || goalState.goal.date < todayString) {
-      setCalendarSyncError("Vælg en dato i dag eller fremtiden først.");
+      setCalendarExportError("Vælg en dato i dag eller fremtiden først.");
       return;
     }
     if (!selectedPlan) {
-      setCalendarSyncError("Vælg et træningsprogram først.");
+      setCalendarExportError("Vælg et træningsprogram først.");
       return;
     }
 
-    let events;
+    let downloadUrl;
     try {
-      events = buildTrainingCalendarEvents(goalState.goal, selectedPlan);
-      if (events.length === 0) {
+      const calendarFile = buildTrainingCalendarFile(
+        goalState.goal,
+        selectedPlan,
+      );
+      if (calendarFile.eventCount === 0) {
         throw new Error("Programmet har ingen træningspas før konkurrencedatoen.");
       }
-    } catch (error) {
-      setCalendarSyncError(error.message);
-      return;
-    }
-
-    setCalendarSyncing(true);
-    setCalendarSyncMessage("Vent på godkendelse fra Google...");
-    try {
-      const accessToken = await requestGoogleCalendarAccessToken();
-      const result = await syncGoogleCalendarEvents(
-        accessToken,
-        selectedPlan.id,
-        events,
-        (completed, total) => {
-          setCalendarSyncMessage(
-            `Synkroniserer træningspas ${completed} af ${total}...`,
-          );
-        },
-      );
-      setCalendarSyncMessage(
-        `Google Kalender er opdateret: ${result.created} nye og ${result.updated} opdaterede pas.`,
+      const file = new Blob([calendarFile.contents], {
+        type: "text/calendar;charset=utf-8",
+      });
+      downloadUrl = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = calendarFile.fileName;
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      setCalendarExportMessage(
+        `Kalenderfilen er hentet med ${calendarFile.eventCount} pas. Importér den i Google Kalender eller del filen.`,
       );
     } catch (error) {
-      setCalendarSyncError(`Google Kalender: ${error.message}`);
-    } finally {
-      setCalendarSyncing(false);
+      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+      setCalendarExportError(`Kalenderfilen kunne ikke oprettes: ${error.message}`);
     }
   }
 
@@ -639,21 +610,13 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
               Gem race-mål
             </button>
             <button
-              className="google-calendar-button"
+              className="calendar-export-button"
               type="button"
-              onClick={syncToGoogleCalendar}
-              disabled={
-                !GOOGLE_CALENDAR_CLIENT_ID ||
-                !googleIdentityReady ||
-                calendarSyncing ||
-                !selectedPlan?.workoutsByWeek
-              }
-              aria-busy={calendarSyncing}
+              onClick={exportToCalendarFile}
+              disabled={!selectedPlan?.workoutsByWeek}
             >
               <CalendarPlus size={17} />
-              {calendarSyncing
-                ? "Synkroniserer..."
-                : "Synkronisér til Google Kalender"}
+              Hent kalenderfil (.ics)
             </button>
           </div>
         </form>
@@ -662,29 +625,22 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
             {formError || goalState.error}
           </p>
         )}
-        {!GOOGLE_CALENDAR_CLIENT_ID && (
-          <p className="race-goal-field-note">
-            Google Kalender kræver opsætning af <code>VITE_GOOGLE_CLIENT_ID</code>.
-          </p>
-        )}
-        {GOOGLE_CALENDAR_CLIENT_ID && (
-          <p className="race-goal-field-note">
-            Kun træningspassene fra det valgte program synkroniseres. Klubbens træningsplan ændres ikke.
-          </p>
-        )}
         {selectedPlan && !selectedPlan.workoutsByWeek && (
           <p className="race-goal-field-note">
-            Det valgte program indeholder ikke et dagsprogram og kan ikke synkroniseres.
+            Det valgte program indeholder ikke et dagsprogram og kan ikke eksporteres.
           </p>
         )}
-        {calendarSyncMessage && (
-          <p className="google-calendar-status" role="status">
-            {calendarSyncMessage}
+        <p className="race-goal-field-note">
+          Filen indeholder kun pas fra det valgte program, ikke klubbens træningsplan.
+        </p>
+        {calendarExportMessage && (
+          <p className="calendar-export-status" role="status">
+            {calendarExportMessage}
           </p>
         )}
-        {calendarSyncError && (
+        {calendarExportError && (
           <p className="race-goal-error" role="alert">
-            {calendarSyncError}
+            {calendarExportError}
           </p>
         )}
       </Card>
