@@ -415,21 +415,28 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
         typeof File === "function"
           ? new File([blob], calendarFile.fileName, { type: blob.type })
           : null;
-
-      if (
+      const canShareFile =
         file &&
         typeof navigator.share === "function" &&
         typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] })
-      ) {
-        await navigator.share({
-          files: [file],
-          title: calendarFile.fileName,
-        });
-        setCalendarExportMessage(
-          "Delingsmenuen er lukket. Filen er kun gemt, hvis du valgte “Gem i Arkiver”.",
-        );
-        return;
+        navigator.canShare({ files: [file] });
+      let shareFallbackMessage = "";
+
+      if (canShareFile) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: calendarFile.fileName,
+          });
+          setCalendarExportMessage(
+            "Delingsmenuen er lukket. Filen er kun gemt, hvis du valgte “Gem i Arkiver”.",
+          );
+          return;
+        } catch (error) {
+          if (error?.name === "AbortError") return;
+          shareFallbackMessage =
+            "Deling blev afvist af browseren. Prøver almindelig download. ";
+        }
       }
 
       downloadUrl = URL.createObjectURL(blob);
@@ -442,7 +449,7 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       setCalendarExportMessage(
-        `Kalenderfilen er klar med ${calendarFile.eventCount} pas. Se browserens overførsler for at finde filen.`,
+        `${shareFallbackMessage}Kalenderfilen er klar med ${calendarFile.eventCount} pas. Se browserens overførsler for at finde filen.`,
       );
     } catch (error) {
       if (error?.name === "AbortError") return;
