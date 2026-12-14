@@ -383,7 +383,7 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
     }
   }
 
-  function exportToCalendarFile() {
+  async function exportToCalendarFile() {
     setCalendarExportError("");
     setCalendarExportMessage("");
     if (!goalState.goal.description.trim()) {
@@ -408,10 +408,31 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
       if (calendarFile.eventCount === 0) {
         throw new Error("Programmet har ingen træningspas før konkurrencedatoen.");
       }
-      const file = new Blob([calendarFile.contents], {
+      const blob = new Blob([calendarFile.contents], {
         type: "text/calendar;charset=utf-8",
       });
-      downloadUrl = URL.createObjectURL(file);
+      const file =
+        typeof File === "function"
+          ? new File([blob], calendarFile.fileName, { type: blob.type })
+          : null;
+
+      if (
+        file &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({
+          files: [file],
+          title: calendarFile.fileName,
+        });
+        setCalendarExportMessage(
+          "Delingsmenuen er lukket. Filen er kun gemt, hvis du valgte “Gem i Arkiver”.",
+        );
+        return;
+      }
+
+      downloadUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = downloadUrl;
       link.download = calendarFile.fileName;
@@ -421,11 +442,13 @@ export default function RaceGoalsPage({ calendarTeam, setCalendarTeam }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
       setCalendarExportMessage(
-        `Kalenderfilen er hentet med ${calendarFile.eventCount} pas. Importér den i Google Kalender eller del filen.`,
+        `Kalenderfilen er klar med ${calendarFile.eventCount} pas. Se browserens overførsler for at finde filen.`,
       );
     } catch (error) {
+      if (error?.name === "AbortError") return;
       if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-      setCalendarExportError(`Kalenderfilen kunne ikke oprettes: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      setCalendarExportError(`Kalenderfilen kunne ikke deles eller hentes: ${message}`);
     }
   }
 
