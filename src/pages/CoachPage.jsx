@@ -3,6 +3,12 @@ import { HeartPulse, Sparkles } from "lucide-react";
 import Card from "../components/Card";
 import PageTitle from "../components/PageTitle";
 import { formatCoachAnalysis } from "../services/coachFormatting";
+import { buildLocalCoachAdvice, getCoachAdviceContext } from "../services/coachAdvice";
+import {
+  RACE_GOAL_STORAGE_KEY,
+  SELECTED_PLAN_STORAGE_KEY,
+  getTrainingPlans,
+} from "../services/trainingPlanLibrary";
 import { getStravaDeviceId, stravaApi } from "../services/stravaClient";
 import "../styles/coach.css";
 
@@ -62,8 +68,43 @@ function buildWeeklySummary(activities) {
   });
 }
 
+function loadCoachContext() {
+  try {
+    const goalValue = JSON.parse(window.localStorage.getItem(RACE_GOAL_STORAGE_KEY) ?? "null");
+    const goal = goalValue &&
+      typeof goalValue.date === "string" &&
+      typeof goalValue.description === "string" &&
+      Number.isFinite(goalValue.distanceKm) &&
+      ["base", "build", "performance"].includes(goalValue.level)
+      ? {
+          description: goalValue.description,
+          distanceKm: goalValue.distanceKm,
+          raceDate: goalValue.date,
+          level: goalValue.level,
+        }
+      : null;
+    if (!goal) return { goal: null, plan: null };
+
+    const plans = getTrainingPlans();
+    const selectedPlanId = window.localStorage.getItem(SELECTED_PLAN_STORAGE_KEY);
+    const matchingPlans = plans.filter(
+      (plan) =>
+        Math.abs(plan.distanceKm - goal.distanceKm) < 0.01 &&
+        plan.level === goal.level,
+    );
+    const plan =
+      matchingPlans.find(({ id }) => id === selectedPlanId) ??
+      matchingPlans[0] ??
+      null;
+    return { goal, plan };
+  } catch {
+    return { goal: null, plan: null };
+  }
+}
+
 export default function CoachPage() {
   const [storedData] = useState(loadCoachData);
+  const [coachContext] = useState(loadCoachContext);
   const [readiness, setReadiness] = useState({ legs: "Normale", energy: "Normal", sleep: "Okay" });
   const [analysis, setAnalysis] = useState("");
   const [error, setError] = useState("");
@@ -74,17 +115,48 @@ export default function CoachPage() {
   const recentKm = weeks.slice(-4).reduce((sum, week) => sum + week.distanceKm, 0);
   const recentWeeks = weeks.slice(-8);
   const maxWeeklyKm = Math.max(1, ...recentWeeks.map((week) => week.distanceKm));
+  const adviceContext = useMemo(
+    () => getCoachAdviceContext(coachContext),
+    [coachContext],
+  );
 
   async function askCoach(intent = "overview") {
     setLoading(true);
     setError("");
     setAnalysis("");
     try {
+      const planStartIndex = adviceContext?.planWeekIndex >= 0
+        ? adviceContext.planWeekIndex
+        : 0;
+      const payloadGoal = coachContext.goal
+        ? {
+            distanceKm: coachContext.goal.distanceKm,
+            raceDate: coachContext.goal.raceDate,
+            weeksUntilRace: adviceContext
+              ? Math.ceil((new Date(`${coachContext.goal.raceDate}T12:00:00`) - new Date()) / (7 * 24 * 60 * 60 * 1000))
+              : null,
+            level: coachContext.goal.level,
+          }
+        : null;
+      const payloadPlan = coachContext.plan
+        ? {
+            distanceKm: coachContext.plan.distanceKm,
+            level: coachContext.plan.level,
+            upcomingWeeklyTargetsKm: coachContext.plan.weeklyKilometers.slice(planStartIndex, planStartIndex + 12),
+            workoutsByWeek: coachContext.plan.workoutsByWeek?.slice(planStartIndex, planStartIndex + 12) ?? undefined,
+          }
+        : null;
       // Match the exact schema validated by the RunHub Worker.
       const payload = {
-        goal: null,
-        plan: null,
+        goal: payloadGoal,
+        plan: payloadPlan,
         weeks,
+        coachingRules: {
+          useCurrentRunningFrequency: true,
+          supportDailyRunning: true,
+          extraRunsOutsidePlanAreEasyRecoveryRuns: true,
+          helpTowardSelectedRaceGoal: true,
+        },
       };
       const result = await stravaApi(deviceId, "/api/runhub/coach", {
         method: "POST",
@@ -94,7 +166,12 @@ export default function CoachPage() {
       if (typeof result.analysis !== "string" || !result.analysis.trim()) {
         throw new Error("Jeg fik ikke et svar denne gang. Prøv gerne igen om lidt.");
       }
-      setAnalysis(formatCoachAnalysis(result.analysis));
+      const localAdvice = buildLocalCoachAdvice({
+        activities: storedData.activities,
+        weeks,
+        context: adviceContext,
+      });
+      setAnalysis(`${localAdvice}\n\nAI-VURDERING\n\n${formatCoachAnalysis(result.analysis)}`);
     } catch (requestError) {
       setError(requestError.message || "Coachens svar kunne ikke hentes lige nu.");
     } finally {
