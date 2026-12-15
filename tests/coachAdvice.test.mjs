@@ -39,14 +39,18 @@ assert.equal(getRunsOutsidePlan(activities, context).length, 1);
 assert.equal(getRunsOutsidePlan(sameDayActivities, context).length, 1);
 
 const advice = buildLocalCoachAdvice({
-  activities: [],
+  activities: Array.from({ length: 28 }, (_, index) => {
+    const date = new Date("2026-12-15T12:00:00");
+    date.setDate(date.getDate() - index);
+    return { date, distanceKm: 10, movingTimeSeconds: 3000 };
+  }),
   weeks: Array.from({ length: 4 }, () => ({
     runCount: 7,
     distanceKm: 50,
   })),
   context,
 });
-assert.match(advice, /7\.0 gange om ugen/);
+assert.match(advice, /løber hver dag/);
 assert.match(advice, /Dit målrace er Halvmaraton/);
 assert.match(advice, /Planen er "Halvmaraton Build"/);
 console.log("Coach advice OK");

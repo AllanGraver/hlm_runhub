@@ -71,15 +71,34 @@ export function getRunsOutsidePlan(activities, context) {
 }
 
 export function buildLocalCoachAdvice({ activities, weeks, context }) {
-  const fourWeeks = weeks.slice(-4);
-  const recentRunCount = fourWeeks.reduce((sum, week) => sum + week.runCount, 0);
-  const runDaysPerWeek = recentRunCount / 4;
-  const recentDistance = fourWeeks.reduce((sum, week) => sum + week.distanceKm, 0);
+  const now = new Date();
+  const sevenDayCutoff = new Date(now);
+  sevenDayCutoff.setDate(sevenDayCutoff.getDate() - 7);
+  const fourWeekCutoff = new Date(now);
+  fourWeekCutoff.setDate(fourWeekCutoff.getDate() - 28);
+
+  const recentActivities = activities.filter(
+    (activity) => activity.date instanceof Date && activity.date >= fourWeekCutoff,
+  );
+  const latestWeekActivities = recentActivities.filter(
+    (activity) => activity.date >= sevenDayCutoff,
+  );
+  const runDates = new Set(recentActivities.map((activity) => dateKey(activity.date)));
+  const latestWeekRunDates = new Set(
+    latestWeekActivities.map((activity) => dateKey(activity.date)),
+  );
+  const runDaysPerWeek = runDates.size / 4;
+  const recentDistance = recentActivities.reduce(
+    (sum, activity) => sum + (Number.isFinite(activity.distanceKm) ? activity.distanceKm : 0),
+    0,
+  );
   const averageDistancePerWeek = recentDistance / 4;
   const sentences = [];
 
-  if (runDaysPerWeek >= 6.5) {
-    sentences.push(`Du løber i gennemsnit cirka ${runDaysPerWeek.toFixed(1)} gange om ugen. Forslagene skal derfor holde dette daglige mønster, og du kan bruge de roligste dage til let restitution frem for at stoppe med at løbe.`);
+  if (latestWeekRunDates.size >= 7) {
+    sentences.push(`Du løber hver dag: der er ${latestWeekActivities.length} uploadede løbetur${latestWeekActivities.length === 1 ? "" : "e"} fordelt på ${latestWeekRunDates.size} løbedage i den seneste uge.`);
+  } else if (runDaysPerWeek >= 6.5) {
+    sentences.push(`De uploadede ture viser cirka ${runDaysPerWeek.toFixed(1)} løbedage om ugen i de seneste 28 dage. Forslagene skal derfor holde dette daglige mønster, og de roligste dage skal bruges til let restitution frem for at stoppe med at løbe.`);
   } else if (runDaysPerWeek >= 4) {
     sentences.push(`Dit nuværende mønster er omkring ${runDaysPerWeek.toFixed(1)} løbeture om ugen og ${averageDistancePerWeek.toFixed(1)} km i gennemsnit. Hold trinvise fremskridt og bevar denne stabilitet i næste uge.`);
   } else {
