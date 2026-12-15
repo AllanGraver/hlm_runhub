@@ -55,6 +55,7 @@ function buildWeeklySummary(activities) {
       runCount: runs.length,
       distanceKm: Math.round(distanceKm * 10) / 10,
       longestRunKm: Math.round(Math.max(0, ...runs.map((run) => Number.isFinite(run.distanceKm) ? run.distanceKm : 0)) * 10) / 10,
+      averagePaceSecondsPerKm: pace !== null && pace >= 60 && pace <= 3600 ? pace : null,
       averagePaceMinPerKm: paceMinPerKm,
     };
   });
