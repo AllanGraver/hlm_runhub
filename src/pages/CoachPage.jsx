@@ -47,12 +47,15 @@ function buildWeeklySummary(activities) {
     const distanceKm = runs.reduce((sum, item) => sum + (Number.isFinite(item.distanceKm) ? item.distanceKm : 0), 0);
     const movingTimeSeconds = runs.reduce((sum, item) => sum + (Number.isFinite(item.movingTimeSeconds) ? item.movingTimeSeconds : 0), 0);
     const pace = distanceKm > 0 && movingTimeSeconds > 0 ? Math.round(movingTimeSeconds / distanceKm) : null;
+    const paceMinPerKm = pace !== null && pace >= 60 && pace <= 3600
+      ? `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, "0")} min/km`
+      : null;
     return {
       weekStart,
       runCount: runs.length,
       distanceKm: Math.round(distanceKm * 10) / 10,
       longestRunKm: Math.round(Math.max(0, ...runs.map((run) => Number.isFinite(run.distanceKm) ? run.distanceKm : 0)) * 10) / 10,
-      averagePaceSecondsPerKm: pace !== null && pace >= 60 && pace <= 3600 ? pace : null,
+      averagePaceMinPerKm: paceMinPerKm,
     };
   });
 }
