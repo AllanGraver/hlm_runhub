@@ -13,10 +13,13 @@ import {
   STRAVA_API_URL,
   stravaApi,
 } from "../services/stravaClient";
+import {
+  buildStravaActivityUrl,
+  mergeStravaActivities,
+} from "../services/stravaSync";
 const STRAVA_DATA_KEY = "hlm_runhub.strava.data.v1";
-const INITIAL_LOOKBACK_SECONDS = 365 * 24 * 60 * 60;
 const SYNC_OVERLAP_SECONDS = 7 * 24 * 60 * 60;
-const ACTIVITY_API_VERSION = 3;
+const ACTIVITY_API_VERSION = 4;
 const RUN_TYPES = new Set(["Run", "TrailRun", "VirtualRun", "Treadmill"]);
 
 function readCachedData() {
@@ -135,18 +138,16 @@ export default function StravaConnection({ onActivitiesChange }) {
     const existingActivities = Array.isArray(data.activities)
       ? data.activities
       : [];
-    const lookbackSeconds =
-      fullImport || existingActivities.length === 0
-        ? INITIAL_LOOKBACK_SECONDS
-        : SYNC_OVERLAP_SECONDS;
-    const after = Math.floor(Date.now() / 1000) - lookbackSeconds;
+    const after = fullImport
+      ? null
+      : Math.floor(Date.now() / 1000) - SYNC_OVERLAP_SECONDS;
     const imported = [];
     let page = 1;
     let hasMore = true;
 
     while (hasMore) {
       const result = await api(
-        `/api/runhub/activities?page=${page}&perPage=200&after=${after}`,
+        buildStravaActivityUrl({ page, perPage: 200, after }),
       );
       if (!Array.isArray(result.activities)) {
         throw new Error(
@@ -163,17 +164,10 @@ export default function StravaConnection({ onActivitiesChange }) {
       .filter(Boolean)
       .join(" ");
 
-    const activityMap = new Map(
-      existingActivities.map((activity) => [String(activity.id), activity]),
-    );
-    imported.forEach((activity) => {
-      activityMap.set(String(activity.id), activity);
-    });
-
-    const sortedActivities = [...activityMap.values()].sort(
-      (first, second) =>
-        new Date(second.startDateLocal).getTime() -
-        new Date(first.startDateLocal).getTime(),
+    const sortedActivities = mergeStravaActivities(
+      existingActivities,
+      imported,
+      fullImport,
     );
     const updates = {
       connected: true,
@@ -254,7 +248,7 @@ export default function StravaConnection({ onActivitiesChange }) {
     setLoading(true);
     setError("");
     try {
-      await fetchRunHubData();
+      await fetchRunHubData({ fullImport: true });
     } catch (reason) {
       setError(reason.message);
     } finally {
