@@ -76,7 +76,6 @@ export default function AppShell({
             <img src={harlevLogo} alt="Harlev Løb & Motion" />
           </a>
           <strong>Performance <span>Lab</span></strong>
-          <small>Harlev Løb &amp; Motion</small>
         </div>
         {nav.map(([id, label, Icon]) => (
           <button
