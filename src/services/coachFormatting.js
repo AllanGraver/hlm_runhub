@@ -15,6 +15,33 @@ export function formatCoachAnalysis(text) {
     .replace(/\bderes\b/gi, "din")
     .replace(/\bhvor de løber\b/gi, "hvor du løber")
     .replace(/\bde løber\b/gi, "du løber")
+    .replace(/\b(\d{1,4})\s*(?:–|—|-)\s*(\d{1,4})\s+sekunder?\s+(?:per|pr\.?)\s+(?:km|kilometer)\b/gi,
+      (_, first, second) => {
+        const start = formatSecondsPerKm(first);
+        const end = formatSecondsPerKm(second);
+        return start && end
+          ? `${start.replace(" min/km", "")}–${end}`
+          : `${first}–${second} sekunder pr. km`;
+      },
+    )
+    .replace(/\b(?:fra\s+|mellem\s+)?(\d{1,4})\s+(?:til|og)\s+(?:omkring\s+)?(\d{1,4})\s+sekunder?\s+(?:per|pr\.?)\s+(?:km|kilometer)\b/gi,
+      (_, first, second) => {
+        const start = formatSecondsPerKm(first);
+        const end = formatSecondsPerKm(second);
+        return start && end
+          ? `${start.replace(" min/km", "")}–${end}`
+          : `${first}–${second} sekunder pr. km`;
+      },
+    )
+    .replace(/\bmellem\s+(?:omkring\s+)?(\d{1,4})\s+og\s+(?:omkring\s+)?(\d{1,4})\s+sekunder?\s+(?:per|pr\.?)\s+(?:km|kilometer)\b/gi,
+      (_, first, second) => {
+        const start = formatSecondsPerKm(first);
+        const end = formatSecondsPerKm(second);
+        return start && end
+          ? `${start.replace(" min/km", "")}–${end}`
+          : `${first}–${second} sekunder pr. km`;
+      },
+    )
     .replace(/\b(\d{1,4})\s+sekunder\s+(?:per|pr\.?)\s+(?:km|kilometer)\b/gi, (_, seconds) =>
       formatSecondsPerKm(seconds) ?? `${seconds} sekunder pr. km`,
     )
