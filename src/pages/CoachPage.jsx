@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { HeartPulse, Sparkles } from "lucide-react";
 import Card from "../components/Card";
 import PageTitle from "../components/PageTitle";
+import { formatCoachAnalysis } from "../services/coachFormatting";
 import { getStravaDeviceId, stravaApi } from "../services/stravaClient";
 import "../styles/coach.css";
 
@@ -93,7 +94,7 @@ export default function CoachPage() {
       if (typeof result.analysis !== "string" || !result.analysis.trim()) {
         throw new Error("Jeg fik ikke et svar denne gang. Prøv gerne igen om lidt.");
       }
-      setAnalysis(result.analysis);
+      setAnalysis(formatCoachAnalysis(result.analysis));
     } catch (requestError) {
       setError(requestError.message || "Coachens svar kunne ikke hentes lige nu.");
     } finally {
